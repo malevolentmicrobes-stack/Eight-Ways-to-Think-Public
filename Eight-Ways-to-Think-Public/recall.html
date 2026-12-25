@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall · Eight Ways to Think</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:3vw;color:#282f29;background:#f5f2e9;font:16px/1.5 system-ui}header,nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:18px}strong{font:28px Georgia}small,summary{color:#566256}nav{border-block:1px solid #c6c6b9;padding:12px 0}button,input,textarea,select{font:inherit;color:inherit;padding:10px 13px;border:1px solid #bebeb2;background:#fffdf7;border-radius:8px;max-width:100%}button,summary{cursor:pointer}button:hover{border-color:#974720}button.go{background:#234f42;color:white}#void{margin-left:auto}h1,h2{font:normal 34px Georgia;margin:16px 0}h2{font-size:25px}label{display:block;margin:14px 0;font-weight:550}textarea,input:not([type=date]){display:block;width:100%;font-weight:400;margin-top:5px}textarea{resize:vertical;min-height:88px}article{padding:20px;background:#ebe8dd;border-radius:12px;min-width:0}main{margin:24px auto}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px}p{white-space:pre-wrap;overflow-wrap:anywhere}b{color:#884420}footer{padding-top:15px;border-top:1px solid #bbb}#status{max-width:65%;overflow-wrap:anywhere}details{margin:14px 0}button{overflow-wrap:anywhere}@media(max-width:600px){body{padding:15px}nav{gap:5px}button{padding:9px;font-size:14px}article{padding:14px}}
+
+.gallery-return{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:max-content;min-height:34px;padding:6px 11px;border-radius:24px;background:#faf7ee;color:#24261f;border:1px solid #79796e;font:600 14px/1.2 system-ui;text-decoration:none;position:relative;z-index:10}.gallery-return:hover,.gallery-return:focus-visible{outline:3px solid #ce7c47;outline-offset:1px}</style>
+<header><a class="gallery-return" href="index.html" aria-label="Back to gallery">← Gallery</a><strong>Recall</strong><small id="status" role="status">Local notebook</small></header>
+<nav><button id="inbox">Inbox</button><button id="desk">Desk</button><button id="new">+ New</button><button id="search">Search</button><button id="silence">Silence</button><button id="void">Void →</button></nav>
+<main id="page"></main>
+<footer><details><summary>How this notebook works</summary><p>Write the first case in your own words. Save it, then judge a new case before comparing. Start another pair with New. Desk holds open pairs. To put one away, write why in the optional note, then choose Silence or Void.</p><p>Search all notes or the event name to confirm an event. Dates use this device’s calendar while the page is open or next opened. Silence and “not yet” stay in Search. Nothing is deleted.</p></details>
+<small>Stored in this browser only. Keep the file in place and use one tab. Clearing browser data can erase notes. Exports contain private text.</small> <button id="export">Save JSON copy</button></footer>
+<script>
+const $=id=>document.getElementById(id),key='public-demo.recall.1',page=$('page')
+let db={notes:[],id:null},blocked=false,view='',n
+try{let raw=localStorage.getItem(key);if(raw){db=JSON.parse(raw);if(!Array.isArray(db.notes))throw Error()}}catch{blocked=true;db={notes:[],id:null}}
+function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Saved in this browser';return true}catch{$('status').textContent='Storage unavailable. Export before leaving.';return false}}
+function fresh(){n={id:crypto.randomUUID(),state:'desk',step:0};db.notes.push(n);db.id=n.id;save();draw()}
+function el(tag,str,root=page){let e=document.createElement(tag);e.textContent=str;root.append(e);return e}
+function btn(label,fn,root=page){let b=el('button',label,root);b.onclick=fn;return b}
+function begin(v){view=v;page.replaceChildren();$('void').disabled=$('silence').disabled=v!=='write'}
+function field(root,k,label,hint='',short=false){
+ let e=el(short?'input':'textarea','',el('label',label,root));e.id=k;e.placeholder=hint;e.value=n[k]??''
+ function place(){n.place=[k,e.selectionStart,e.selectionEnd];save()}
+ e.oninput=()=>{n[k]=e.value;place()};e.onselect=e.onkeyup=e.onclick=place
+}
+function draw(){
+ begin('write')
+ el('b',['01   /   Store','02   /   Decide independently','03   /   Return'][n.step])
+ el('h1',['What made you decide?','What do you think this time?','Where does the reasoning hold?'][n.step])
+ if(n.returned)el('p',n.returned+'\n'+(n.why||'No reason recorded.'))
+ let grid=el('section',''),a=el('article','',grid)
+ if(!n.step){
+ field(a,'source','Source or first case','A lighting cue was sent but nobody acknowledged it.')
+ field(a,'words','My exact judgment and why','Write the words you want back.')
+ field(a,'detail','Deciding detail','',true);field(a,'uncertain','Still uncertain','',true);field(a,'limit','This stops holding if…','',true)
+ }else{
+ if(n.step===2){
+ el('h2','Earlier reasoning',a)
+ for(let [k,l] of Object.entries({source:'Source',words:'Original words',detail:'Deciding detail',uncertain:'Uncertainty',limit:'This stops holding if…'})){el('b',l,a);el('p',n[k]||'—',a)}
+ a=el('article','',grid)
+ }
+ if(n.step===1){
+ field(a,'next','New case','Does sending a key code mean someone agreed to open the venue?')
+ field(a,'answer','My judgment before looking back','What do you think, and why?')
+ }else{el('h2','Independent pass',a);el('p',n.next,a);el('p',n.answer,a);field(a,'change','What changed or broke?','A failed comparison is a useful result.')}
+ }
+ field(page,'why','Why I’m putting this down · optional','A note for my return',true)
+ if(n.step<2)btn(n.step?'Save & compare':'Store & hide first case',()=>{
+ if(!(n.step?[n.next,n.answer]:[n.source,n.words]).every(t=>t?.trim()))return $('status').textContent='Enter the case and your judgment first.'
+ n.step++;delete n.place;save();draw()
+ }).className='go'
+ else btn('Back to desk',()=>list('desk')).className='go'
+ let [k,i,j]=n.place||[],e=$(k);if(e){e.focus();e.setSelectionRange(i,j)}
+}
+function today(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function arrive(x){x.state='inbox';x.returned='Returned · '+x.trigger;save()}
+function tick(){for(let x of db.notes)if(x.state==='date'&&x.trigger<=today()){arrive(x);if(view==='inbox')list('inbox')}}
+function list(v){
+ begin(v);el('h1',{desk:'Desk',inbox:'Inbox',search:'Search all notes'}[v])
+ let q=v==='search'?el('input',''):null,box=el('div','')
+ function rows(){box.replaceChildren()
+ for(let x of db.notes.slice().reverse()){
+ if(q?!q.value.trim()||!Object.values(x).join(' ').toLowerCase().includes(q.value.trim().toLowerCase()):x.state!==v)continue
+ let r=el('article','',box);el('b',x.step===1?(x.next||'Independent pass'):(x.source||'Untitled'),r)
+ el('p',[x.state,x.state==='inbox'?x.returned:['event','date'].includes(x.state)?x.trigger:'',x.why].filter(Boolean).join(' · '),r)
+ if(x.state==='event')btn('Event happened',()=>{arrive(x);list('inbox')},r)
+ btn('Open on desk',()=>{n=x;n.state='desk';db.id=n.id;save();draw()},r)
+ }
+ if(!box.children.length)el('p',q&&!q.value?'Search by any phrase, including a return event.':'Nothing here.',box)}
+ if(q){q.oninput=rows;q.focus()}rows()
+}
+function park(state,t=''){n.state=state;n.trigger=t;delete n.returned;db.id=null;save();list('desk');tick()}
+$('void').onclick=()=>{begin('void');el('h1','What brings it back?');let d=el('input','',el('label','Date '));d.type='date';d.min=today()
+ btn('Return on date',()=>{if(d.value&&d.reportValidity())park('date',d.value);else d.focus()})
+ let e=el('input','',el('label','Event'));e.placeholder='When the reviews arrive'
+ btn('Wait for event',()=>e.value.trim()?park('event',e.value):e.focus())
+ btn('Not yet',()=>park('not yet'));btn('Cancel',draw)}
+$('silence').onclick=()=>park('silence')
+for(let v of ['inbox','desk','search'])$(v).onclick=()=>list(v)
+$('new').onclick=fresh
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='recall-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+tick();setInterval(tick,30000);window.addEventListener('focus',tick)
+n=db.notes.find(x=>x.id===db.id&&x.state==='desk')
+if(n)draw();else if(!db.notes.length)fresh();else list('inbox')
+</script></html>
